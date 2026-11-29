@@ -1,0 +1,7 @@
+export type Medicine={id:string;code:string|null;name:string;strength:string|null;dosageForm:string;unit:string;packageDescription:string|null;stockQty:number;reservedQty:number;availableQty:number;unitPrice:number;isActive:boolean};
+export type Allocation={medicineId:string|null;medicine:Medicine|null;dispenseQuantity:number;outsideQuantity:number;unitPrice:number};
+export type Prescription={id:string;medicineName:string;strength:string|null;dosageForm:string|null;dosage:string;route:string;frequency:string;durationDays:number|null;quantity:number;unit:string;instructions:string|null;allocation:Allocation|null};
+export type PharmacyOrder={visitId:string;visitNumber:string|null;queueNumber:string;visitDate:string;visitStatus:string;patient:{id:string;fullName:string;medicalRecordNumber:string|null};doctor:{id:string;fullName:string};allergyStatus:string;allergyDetails:string|null;currentMedications:string|null;orderId:string|null;status:'PENDING'|'VERIFIED'|'READY'|'DISPENSED';verifiedAt:string|null;readyAt:string|null;prescriptions:Prescription[]};
+export type PharmacySummary={total:number;pending:number;verified:number;ready:number;dispensed:number;medicines:number;lowStock:number};
+export type MedicineInput={name:string;strength:string|null;dosageForm:string;unit:string;packageDescription:string|null;unitPrice:number};
+export type AllocationInput={prescriptionItemId:string;medicineId:string|null;dispenseQuantity:number;matchConfirmed:boolean;outsideConfirmed:boolean};

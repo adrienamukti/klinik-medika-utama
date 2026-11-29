@@ -1,0 +1,14 @@
+import {Router} from 'express';
+import {authenticate} from '../../middlewares/auth.middleware.ts';
+import {requireRole,requirePermission} from '../../middlewares/permission.middleware.ts';
+import * as c from './examination.controller.ts';
+const router=Router();
+router.use(authenticate,requireRole('DOCTOR'));
+router.get('/catalog',requirePermission('examinations.read'),c.catalog);
+router.get('/examination-tariffs',requirePermission('examinations.read'),c.examinationTariffs);
+router.get('/records',requirePermission('examinations.read'),c.records);
+router.get('/history/:patientId',requirePermission('examinations.read'),c.history);
+router.get('/:visitId',requirePermission('examinations.read'),c.detail);
+router.put('/:visitId/draft',requirePermission('examinations.write'),c.save);
+router.post('/:visitId/complete',requirePermission('examinations.complete'),c.complete);
+export default router;

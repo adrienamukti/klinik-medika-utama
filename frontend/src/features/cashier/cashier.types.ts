@@ -1,0 +1,11 @@
+export type Line={category:string;description:string;quantity:number;unit:string;unitPrice:number;lineTotal:number};
+export type TariffOption={id:string;category:'ADMINISTRATION'|'CONSULTATION';code:string;name:string;amount:number};
+export type ReceiptPayment={method:string;amount:number;receivedAmount:number;changeAmount:number;referenceNumber:string|null;paidAt:string;cashierName:string};
+export type PaidInvoice={id:string;number:string|null;status:string;subtotal:number;total:number;createdAt:string;items:Line[];payment:ReceiptPayment|null};
+export type CashierVisit={visitId:string;visitNumber:string|null;queueNumber:string;visitDate:string;visitStatus:string;payerType:string;visitType:string;serviceTariffName:string|null;serviceIncludesConsultation:boolean;
+ payerNumber:string|null;insuranceName:string|null;patient:{name:string;rm:string|null};doctor:string;polyclinic:string;
+ hasPrescription:boolean;pharmacyStatus:string|null;canPay:boolean;invoice:PaidInvoice|null;baseTotal?:number;
+ baseItems?:Line[];tariffOptions?:TariffOption[];outsideItems?:number};
+export type CashierSummary={waiting:number;pharmacyWaiting:number;paidToday:number;revenueToday:number};
+export type CashierPaymentItem={visitId:string;visitNumber:string|null;queueNumber:string;patientName:string;rm:string|null;
+ invoiceNumber:string|null;total:number;method:string;paidAt:string;cashierName:string};

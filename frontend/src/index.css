@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Tipografi bersama untuk seluruh role. Segoe UI tetap tersedia saat font web tidak termuat. */
+@theme {
+    --font-sans: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    --color-app: #f3f7f8;
+    --color-sidebar: #e7eff2;
+    --color-sidebar-hover: #d7e7eb;
+    --color-primary: #176f80;
+    --color-primary-hover: #125a69;
+    --color-ink: #162f39;
+    --color-muted: #58717b;
+    --color-line: #d8e5e9;
+}
+
+@layer base {
+    :root {
+        font-family: var(--font-sans);
+        color: var(--color-ink);
+        background: var(--color-app);
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+    body { margin: 0; min-width: 320px; line-height: 1.55; }
+    button, input, select, textarea { font: inherit; }
+    button:not(:disabled) { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .56; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+    ::selection { background: #cceaf0; color: #16313b; }
+}
+
+@layer components {
+    .page-title { @apply text-[25px] font-extrabold tracking-[-.035em] leading-tight text-ink sm:text-[31px]; }
+    .clinic-card { @apply rounded-[18px] border border-line bg-white; box-shadow: 0 6px 20px -14px #234b5760; }
+    .clinic-input { @apply w-full min-h-11 rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/12 disabled:bg-app disabled:text-muted; }
+    .field-label { @apply mb-1.5 block text-[13px] font-semibold text-ink; }
+    .clinic-button { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:translate-y-px; box-shadow: 0 5px 12px -7px #176f8090; }
+    .clinic-button-secondary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-all duration-150 hover:border-primary/40 hover:bg-app active:translate-y-px; }
+    .clinic-button-danger { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-red-800 active:translate-y-px; }
+    .icon-button { @apply inline-flex size-9 items-center justify-center rounded-xl text-muted transition-colors hover:bg-sidebar-hover hover:text-ink; }
+    .notice-error { @apply rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800; }
+    .clinic-table { @apply w-full border-collapse text-left text-sm; }
+    .clinic-table th { @apply bg-[#f5f9fa] px-5 py-3.5 text-[11px] font-bold tracking-[.035em] text-muted; }
+    .clinic-table td { @apply border-b border-line/65 px-5 py-3.5 align-middle; }
+    .clinic-table tbody tr:last-child td { border-bottom: 0; }
+    .clinic-table tbody tr:hover { background: #f7fbfc; }
+}
+
+/* Identitas aplikasi. Tidak mengubah perilaku halaman maupun media cetak. */
+.app-shell { background: radial-gradient(ellipse 60% 48% at 98% 0%, #e6f3f5 0%, transparent 90%), var(--color-app); }
+.app-sidebar { background: linear-gradient(155deg, #e6f0f3 0%, #dfebee 80%, #e8f1f3 100%); }
+.app-main { position: relative; }
+.brand-wordmark { letter-spacing: -.055em; }
+.clinic-scroll { scrollbar-width: thin; scrollbar-color: #b7ccd4 transparent; }
+.clinic-scroll::-webkit-scrollbar { width: 5px; }
+.clinic-scroll::-webkit-scrollbar-thumb { background: #b7ccd4; border-radius: 8px; }
+.clinic-dialog {
+    position: fixed; inset: 0; margin: auto; width: min(560px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px); overflow: auto; padding: 0;
+    border: 1px solid var(--color-line); border-radius: 18px; color: var(--color-ink);
+    background: white; box-shadow: 0 24px 90px #17333f2e;
+}
+.clinic-dialog::backdrop { background: #172d3566; backdrop-filter: blur(3px); }
+.login-brand-panel {
+    background: radial-gradient(circle at 90% 15%, #bcdee5 0%, transparent 42%),
+                radial-gradient(circle at 14% 90%, #d1e9ed 0%, transparent 55%),
+                linear-gradient(145deg, #e4f1f3 0%, #f2f7f8 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clinic-button, .clinic-button-secondary, .clinic-button-danger { transition: none; }
+}
+
+@media print {
+    .app-shell { background: #fff !important; }
+    .app-main { background: #fff !important; }
+    .clinic-card { box-shadow: none !important; }
+}

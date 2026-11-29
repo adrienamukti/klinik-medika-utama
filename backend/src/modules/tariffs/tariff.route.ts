@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { authenticate } from '../../middlewares/auth.middleware.ts';
+import { requirePermission, requireRole } from '../../middlewares/permission.middleware.ts';
+import * as controller from './tariff.controller.ts';
+const router=Router();
+router.use(authenticate,requireRole('SYSTEM_ADMIN'));
+router.get('/',requirePermission('tariffs.read'),controller.list);
+router.get('/:id',requirePermission('tariffs.read'),controller.detail);
+router.post('/',requirePermission('tariffs.create'),controller.create);
+router.put('/:id',requirePermission('tariffs.update'),controller.update);
+router.patch('/:id/status',requirePermission('tariffs.status'),controller.status);
+export default router;

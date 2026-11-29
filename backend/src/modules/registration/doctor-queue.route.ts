@@ -1,0 +1,14 @@
+import {Router} from 'express';
+import {authenticate} from '../../middlewares/auth.middleware.ts';
+import {requireRole,requirePermission} from '../../middlewares/permission.middleware.ts';
+import * as c from './doctor-queue.controller.ts';
+const router=Router();router.use(authenticate,requireRole('DOCTOR'),requirePermission('doctor_queue.manage'));
+router.get('/',c.list);
+router.post('/ready',c.ready);
+router.post('/pause',c.paused);
+router.post('/next',c.next);
+router.post('/:id/start',c.start);
+router.post('/:id/repeat',c.repeat);
+router.post('/:id/skip',c.skip);
+router.post('/:id/retry',c.retry);
+export default router;

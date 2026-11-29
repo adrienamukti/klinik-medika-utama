@@ -1,0 +1,510 @@
+generator client {
+    provider            = "prisma-client"
+    output              = "../src/generated/prisma"
+    moduleFormat        = "esm"
+    importFileExtension = "ts"
+}
+
+datasource db {
+    provider = "mysql"
+}
+
+model Role {
+    id          BigInt  @id @default(autoincrement())
+    name        String  @unique @db.VarChar(50)
+    description String? @db.Text
+    users       User[]
+    permissions RolePermission[]
+    @@map("roles")
+}
+
+model User {
+    id                 BigInt    @id @default(autoincrement())
+    roleId             BigInt    @map("role_id")
+    fullName           String    @map("full_name") @db.VarChar(150)
+    email              String    @unique @db.VarChar(150)
+    phone              String?   @db.VarChar(20)
+    gender             String?   @db.VarChar(10)
+    birthDate          DateTime? @map("birth_date") @db.Date
+    domicileCity       String?   @map("domicile_city") @db.VarChar(100)
+    joinedAt           DateTime? @map("joined_at") @db.Date
+    strNumber          String?   @map("str_number") @db.VarChar(100)
+    passwordHash       String    @map("password_hash") @db.VarChar(255)
+    isActive           Boolean   @default(true) @map("is_active")
+    createdAt          DateTime  @default(now()) @map("created_at")
+    updatedAt          DateTime  @updatedAt @map("updated_at")
+    role     Role          @relation(fields: [roleId], references: [id], onDelete: Restrict)
+    schedules DoctorSchedule[]
+    doctorVisits Visit[] @relation("VisitDoctor")
+    registeredVisits Visit[] @relation("VisitRegistrar")
+    queueControl DoctorQueueControl?
+    medicalRecords MedicalRecord[] @relation("RecordDoctor")
+    sessions AuthSession[]
+    cashierPayments CashierPayment[]
+    @@index([roleId])
+    @@map("users")
+}
+
+model Permission {
+    id          BigInt  @id @default(autoincrement())
+    code        String  @unique @db.VarChar(100)
+    name        String  @db.VarChar(100)
+    description String? @db.Text
+    roles RolePermission[]
+    @@map("permissions")
+}
+
+model RolePermission {
+    roleId       BigInt @map("role_id")
+    permissionId BigInt @map("permission_id")
+    role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+    permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+    @@id([roleId, permissionId])
+    @@index([permissionId])
+    @@map("role_permissions")
+}
+
+model AuthSession {
+    id        BigInt    @id @default(autoincrement())
+    userId    BigInt    @map("user_id")
+    tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+    expiresAt DateTime  @map("expires_at")
+    revokedAt DateTime? @map("revoked_at")
+    createdAt DateTime  @default(now()) @map("created_at")
+    user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+    @@index([userId])
+    @@index([expiresAt])
+    @@map("auth_sessions")
+}
+
+
+// Master data poli. Hubungan dengan dokter dan ruangan diatur lewat jadwal praktik.
+model Polyclinic {
+    id          BigInt   @id @default(autoincrement())
+    code        String   @unique @db.VarChar(20)
+    name        String   @unique @db.VarChar(100)
+    description String?  @db.VarChar(500)
+    isActive    Boolean  @default(true) @map("is_active")
+    createdAt   DateTime @default(now()) @map("created_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    schedules DoctorSchedule[]
+    visits Visit[]
+
+    @@index([isActive])
+    @@map("polyclinics")
+}
+
+// Ruangan/loket adalah entitas independen; satu ruangan dapat dijadwalkan
+// untuk poli berbeda pada waktu berbeda tanpa mengganti master datanya.
+model Room {
+    id          BigInt   @id @default(autoincrement())
+    code        String   @unique @db.VarChar(20)
+    name        String   @unique @db.VarChar(100)
+    roomType    String   @map("room_type") @db.VarChar(20)
+    location    String?  @db.VarChar(150)
+    description String?  @db.VarChar(500)
+    isActive    Boolean  @default(true) @map("is_active")
+    createdAt   DateTime @default(now()) @map("created_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    schedules DoctorSchedule[]
+    visits Visit[]
+
+    @@index([roomType, isActive])
+    @@map("rooms")
+}
+
+// Jadwal praktik mingguan berulang: 1=Senin, ..., 7=Minggu.
+// Waktu berupa HH:mm lokal klinik (Asia/Jakarta), bukan timestamp UTC.
+model DoctorSchedule {
+    id           BigInt   @id @default(autoincrement())
+    doctorId     BigInt   @map("doctor_id")
+    polyclinicId BigInt   @map("polyclinic_id")
+    roomId       BigInt   @map("room_id")
+    dayOfWeek    Int      @map("day_of_week")
+    startTime    String   @map("start_time") @db.VarChar(5)
+    endTime      String   @map("end_time") @db.VarChar(5)
+    notes        String?  @db.VarChar(300)
+    isActive     Boolean  @default(true) @map("is_active")
+    createdAt    DateTime @default(now()) @map("created_at")
+    updatedAt    DateTime @updatedAt @map("updated_at")
+
+    doctor     User       @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+    polyclinic Polyclinic @relation(fields: [polyclinicId], references: [id], onDelete: Restrict)
+    room       Room       @relation(fields: [roomId], references: [id], onDelete: Restrict)
+    visits Visit[]
+
+    @@index([doctorId, dayOfWeek, isActive, startTime, endTime])
+    @@index([roomId, dayOfWeek, isActive, startTime, endTime])
+    @@index([polyclinicId])
+    @@map("doctor_schedules")
+}
+
+// Tindakan medis adalah katalog prosedur klinis, tidak menyimpan harga langsung.
+model MedicalService {
+    id          BigInt   @id @default(autoincrement())
+    code        String   @unique @db.VarChar(20)
+    name        String   @unique @db.VarChar(150)
+    description String?  @db.VarChar(500)
+    isActive    Boolean  @default(true) @map("is_active")
+    createdAt   DateTime @default(now()) @map("created_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+    tariff      Tariff?
+    examinationProcedures ExaminationProcedure[]
+
+    @@index([isActive])
+    @@map("medical_services")
+}
+
+// Nominal menggunakan integer rupiah (tanpa desimal), cocok untuk tarif klinik.
+// 1 tindakan berhubungan dengan maksimal 1 tarif tindakan.
+// Data tagihan di tahap berikutnya HARUS menyimpan snapshot nama dan nominal.
+model Tariff {
+    id               BigInt   @id @default(autoincrement())
+    code             String   @unique @db.VarChar(20)
+    name             String   @db.VarChar(150)
+    category         String   @db.VarChar(20)
+    medicalServiceId BigInt?  @unique @map("medical_service_id")
+    amount           Int
+    isDefault        Boolean  @default(false) @map("is_default")
+    applicableVisitType String? @map("applicable_visit_type") @db.VarChar(30)
+    includesConsultation Boolean @default(false) @map("includes_consultation")
+    description      String?  @db.VarChar(500)
+    isActive         Boolean  @default(true) @map("is_active")
+    createdAt        DateTime @default(now()) @map("created_at")
+    updatedAt        DateTime @updatedAt @map("updated_at")
+
+    medicalService MedicalService? @relation(fields: [medicalServiceId], references: [id], onDelete: Restrict)
+
+    @@index([category, isActive])
+    @@map("tariffs")
+}
+
+// RM tetap untuk pasien lama; nomor disusun dari id numerik dengan minimal 5 digit.
+model Patient {
+    id                  BigInt    @id @default(autoincrement())
+    medicalRecordNumber String?   @unique @map("medical_record_number") @db.VarChar(20)
+    fullName            String    @map("full_name") @db.VarChar(150)
+    nik                 String?   @unique @db.VarChar(16)
+    birthDate           DateTime? @map("birth_date") @db.Date
+    birthPlace          String?   @map("birth_place") @db.VarChar(100)
+    gender              String    @db.VarChar(10)
+    phone               String?   @db.VarChar(20)
+    address             String?   @db.VarChar(500)
+    guardianName        String?   @map("guardian_name") @db.VarChar(150)
+    createdAt           DateTime  @default(now()) @map("created_at")
+    updatedAt           DateTime  @updatedAt @map("updated_at")
+    visits              Visit[]
+    medicalRecords      MedicalRecord[] @relation("RecordPatient")
+
+    @@index([fullName])
+    @@index([phone])
+    @@map("patients")
+}
+
+// Nomor kunjungan = id dengan padding minimal 5 digit; antrean direset per tanggal + prefix.
+model Visit {
+    id               BigInt    @id @default(autoincrement())
+    visitNumber      String?   @unique @map("visit_number") @db.VarChar(20)
+    patientId        BigInt    @map("patient_id")
+    doctorScheduleId BigInt    @map("doctor_schedule_id")
+    doctorId         BigInt    @map("doctor_id")
+    polyclinicId     BigInt    @map("polyclinic_id")
+    roomId           BigInt    @map("room_id")
+    registrarId      BigInt    @map("registrar_id")
+    visitDate        DateTime  @map("visit_date") @db.Date
+    queueNumber      String    @map("queue_number") @db.VarChar(20)
+    queueStatus      String    @default("WAITING") @map("queue_status") @db.VarChar(20)
+    visitStatus      String    @default("REGISTERED") @map("visit_status") @db.VarChar(30)
+    callAttempts     Int       @default(0) @map("call_attempts")
+    complaint        String    @db.VarChar(500)
+    visitType        String    @default("SICK") @map("visit_type") @db.VarChar(30)
+    visitPurpose     String?   @map("visit_purpose") @db.VarChar(500)
+    serviceTariffId  BigInt?   @map("service_tariff_id")
+    serviceTariffNameSnapshot String? @map("service_tariff_name_snapshot") @db.VarChar(150)
+    serviceTariffAmountSnapshot Int? @map("service_tariff_amount_snapshot")
+    serviceIncludesConsultation Boolean @default(false) @map("service_includes_consultation")
+    adminTariffNameSnapshot String? @map("admin_tariff_name_snapshot") @db.VarChar(150)
+    adminTariffAmountSnapshot Int? @map("admin_tariff_amount_snapshot")
+    cancellationReason String? @map("cancellation_reason") @db.VarChar(500)
+    cancelledAt     DateTime? @map("cancelled_at")
+    cancelledById   BigInt?   @map("cancelled_by_id")
+    payerType        String    @map("payer_type") @db.VarChar(20)
+    payerNumber      String?   @map("payer_number") @db.VarChar(80)
+    insuranceName    String?   @map("insurance_name") @db.VarChar(150)
+    calledAt         DateTime? @map("called_at")
+    examStartedAt    DateTime? @map("exam_started_at")
+    examFinishedAt   DateTime? @map("exam_finished_at")
+    createdAt        DateTime  @default(now()) @map("created_at")
+    updatedAt        DateTime  @updatedAt @map("updated_at")
+
+    medicalRecord MedicalRecord?
+    pharmacyOrder PharmacyOrder?
+    invoice CashierInvoice?
+    callEvents    QueueCallEvent[]
+    patient        Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+    doctorSchedule DoctorSchedule @relation(fields: [doctorScheduleId], references: [id], onDelete: Restrict)
+    doctor         User           @relation("VisitDoctor", fields: [doctorId], references: [id], onDelete: Restrict)
+    polyclinic     Polyclinic     @relation(fields: [polyclinicId], references: [id], onDelete: Restrict)
+    room           Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+    registrar      User           @relation("VisitRegistrar", fields: [registrarId], references: [id], onDelete: Restrict)
+
+    @@unique([visitDate, queueNumber])
+    @@index([visitDate, queueStatus])
+    @@index([doctorId, visitDate, queueStatus])
+    @@index([patientId, visitDate])
+    @@map("visits")
+}
+
+model QueueDailyCounter {
+    id            BigInt   @id @default(autoincrement())
+    date          DateTime @db.Date
+    prefix        String   @db.VarChar(4)
+    currentNumber Int      @default(0) @map("current_number")
+    @@unique([date, prefix])
+    @@map("queue_daily_counters")
+}
+
+// Kesiapan dokter disimpan di server, bukan browser.
+model DoctorQueueControl {
+    doctorId  BigInt   @id @map("doctor_id")
+    isReady   Boolean  @default(false) @map("is_ready")
+    isPaused  Boolean  @default(false) @map("is_paused")
+    readyDate DateTime? @map("ready_date") @db.Date
+    updatedAt DateTime @updatedAt @map("updated_at")
+    doctor    User     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+    @@map("doctor_queue_controls")
+}
+
+
+// Catatan pemeriksaan SOAP untuk satu kunjungan. Draft tidak mengakhiri antrean.
+model MedicalRecord {
+    id                       BigInt    @id @default(autoincrement())
+    visitId                  BigInt    @unique @map("visit_id")
+    patientId                BigInt    @map("patient_id")
+    doctorId                 BigInt    @map("doctor_id")
+    subjective               String    @db.Text
+    objective                String    @db.Text
+    assessment               String    @db.Text
+    plan                     String    @db.Text
+    // Draft JSON mempertahankan baris diagnosis, tindakan, dan resep yang belum lengkap.
+    draftPayload             Json?     @map("draft_payload")
+    medicalDocumentPayload   Json?     @map("medical_document_payload")
+    examinationTariffId      BigInt?   @map("examination_tariff_id")
+    examinationNameSnapshot  String?   @map("examination_name_snapshot") @db.VarChar(150)
+    examinationPriceSnapshot Int?      @map("examination_price_snapshot")
+    allergyStatus            String    @default("UNKNOWN") @map("allergy_status") @db.VarChar(20)
+    allergyDetails           String?   @map("allergy_details") @db.Text
+    medicalHistory           String?   @map("medical_history") @db.Text
+    currentMedications       String?   @map("current_medications") @db.Text
+    systolicBloodPressure    Int?      @map("systolic_blood_pressure")
+    diastolicBloodPressure   Int?      @map("diastolic_blood_pressure")
+    pulseBpm                 Int?      @map("pulse_bpm")
+    respiratoryRate          Int?      @map("respiratory_rate")
+    oxygenSaturation         Int?      @map("oxygen_saturation")
+    temperatureCelsius       Decimal?  @map("temperature_celsius") @db.Decimal(4, 1)
+    weightKg                 Decimal?  @map("weight_kg") @db.Decimal(5, 2)
+    heightCm                 Decimal?  @map("height_cm") @db.Decimal(5, 2)
+    status                   String    @default("DRAFT") @db.VarChar(20)
+    completedAt              DateTime? @map("completed_at")
+    createdAt                DateTime  @default(now()) @map("created_at")
+    updatedAt                DateTime  @updatedAt @map("updated_at")
+
+    visit             Visit                   @relation(fields:[visitId], references:[id], onDelete:Restrict)
+    patient           Patient                 @relation("RecordPatient", fields:[patientId], references:[id], onDelete:Restrict)
+    doctor            User                    @relation("RecordDoctor", fields:[doctorId], references:[id], onDelete:Restrict)
+    diagnoses         MedicalDiagnosis[]
+    procedures        ExaminationProcedure[]
+    prescriptionItems PrescriptionItem[]
+
+    @@index([patientId, status, createdAt])
+    @@index([doctorId, status, createdAt])
+    @@map("medical_records")
+}
+
+model MedicalDiagnosis {
+    id              BigInt @id @default(autoincrement())
+    medicalRecordId BigInt @map("medical_record_id")
+    name            String @db.VarChar(250)
+    code            String? @db.VarChar(30)
+    isPrimary       Boolean @default(false) @map("is_primary")
+    position        Int     @default(0)
+    medicalRecord   MedicalRecord @relation(fields:[medicalRecordId], references:[id], onDelete:Cascade)
+    @@index([medicalRecordId])
+    @@map("medical_diagnoses")
+}
+
+// Harga di-snapshot dari Master Tarif, bukan diisi oleh dokter.
+model ExaminationProcedure {
+    id                BigInt @id @default(autoincrement())
+    medicalRecordId   BigInt @map("medical_record_id")
+    medicalServiceId  BigInt @map("medical_service_id")
+    codeSnapshot      String @map("code_snapshot") @db.VarChar(20)
+    nameSnapshot      String @map("name_snapshot") @db.VarChar(150)
+    unitPriceSnapshot Int    @map("unit_price_snapshot")
+    quantity          Int    @default(1)
+    position          Int    @default(0)
+    medicalRecord     MedicalRecord @relation(fields:[medicalRecordId], references:[id], onDelete:Cascade)
+    medicalService    MedicalService @relation(fields:[medicalServiceId], references:[id], onDelete:Restrict)
+    @@index([medicalRecordId])
+    @@index([medicalServiceId])
+    @@map("examination_procedures")
+}
+
+// Resep ditulis dokter; pemetaan ke stok obat dan penyerahan akan dibuat pada tahap Farmasi.
+model PrescriptionItem {
+    id              BigInt   @id @default(autoincrement())
+    medicalRecordId BigInt   @map("medical_record_id")
+    medicineName    String   @map("medicine_name") @db.VarChar(200)
+    strength        String?  @db.VarChar(100)
+    dosageForm      String?  @map("dosage_form") @db.VarChar(50)
+    dosage          String   @db.VarChar(100)
+    route           String   @db.VarChar(80)
+    frequency       String   @db.VarChar(100)
+    durationDays    Int?     @map("duration_days")
+    quantity        Decimal  @db.Decimal(10, 2)
+    unit            String   @db.VarChar(50)
+    instructions    String?  @db.VarChar(500)
+    position        Int      @default(0)
+    medicalRecord   MedicalRecord @relation(fields:[medicalRecordId], references:[id], onDelete:Cascade)
+    pharmacyOrderItem PharmacyOrderItem?
+    @@index([medicalRecordId])
+    @@map("prescription_items")
+}
+
+
+// Event panggilan antrean disimpan bersama transaksi antrean.
+// Tidak menyimpan nama/identitas pasien pada payload layar publik.
+model QueueCallEvent {
+    id              BigInt   @id @default(autoincrement())
+    visitId         BigInt   @map("visit_id")
+    queueNumber     String   @map("queue_number") @db.VarChar(20)
+    polyclinicName  String   @map("polyclinic_name") @db.VarChar(100)
+    roomName        String   @map("room_name") @db.VarChar(100)
+    attempt         Int
+    createdAt       DateTime @default(now()) @map("created_at")
+    visit           Visit    @relation(fields: [visitId], references: [id], onDelete: Restrict)
+    @@index([createdAt, id])
+    @@index([visitId, id])
+    @@map("queue_call_events")
+}
+
+
+// Tahap 8: stok dalam satuan penyerahan, tidak mencampur tablet/strip/botol.
+model Medicine {
+    id BigInt @id @default(autoincrement())
+    code String? @unique @db.VarChar(25)
+    name String @db.VarChar(200)
+    strength String? @db.VarChar(100)
+    dosageForm String @map("dosage_form") @db.VarChar(50)
+    unit String @db.VarChar(50)
+    packageDescription String? @map("package_description") @db.VarChar(150)
+    stockQty Int @default(0) @map("stock_qty")
+    reservedQty Int @default(0) @map("reserved_qty")
+    unitPrice Int @default(0) @map("unit_price")
+    isActive Boolean @default(true) @map("is_active")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+    orderItems PharmacyOrderItem[]
+    movements MedicineStockMovement[]
+    @@index([name, isActive])
+    @@map("medicines")
+}
+
+// Menyimpan perubahan stok agar dapat diaudit. Resep diverifikasi hanya mencadangkan stok.
+model MedicineStockMovement {
+    id BigInt @id @default(autoincrement())
+    medicineId BigInt @map("medicine_id")
+    actorId BigInt @map("actor_id")
+    kind String @db.VarChar(30)
+    quantity Int
+    notes String? @db.VarChar(300)
+    pharmacyOrderId BigInt? @map("pharmacy_order_id")
+    createdAt DateTime @default(now()) @map("created_at")
+    medicine Medicine @relation(fields:[medicineId],references:[id],onDelete:Restrict)
+    @@index([medicineId,createdAt])
+    @@map("medicine_stock_movements")
+}
+
+model PharmacyOrder {
+    id BigInt @id @default(autoincrement())
+    visitId BigInt @unique @map("visit_id")
+    status String @default("PENDING") @db.VarChar(25)
+    verifiedById BigInt? @map("verified_by_id")
+    verifiedAt DateTime? @map("verified_at")
+    readyById BigInt? @map("ready_by_id")
+    readyAt DateTime? @map("ready_at")
+    dispensedById BigInt? @map("dispensed_by_id")
+    dispensedAt DateTime? @map("dispensed_at")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+    visit Visit @relation(fields:[visitId],references:[id],onDelete:Restrict)
+    items PharmacyOrderItem[]
+    @@index([status,createdAt])
+    @@map("pharmacy_orders")
+}
+
+model PharmacyOrderItem {
+    id BigInt @id @default(autoincrement())
+    pharmacyOrderId BigInt @map("pharmacy_order_id")
+    prescriptionItemId BigInt @unique @map("prescription_item_id")
+    medicineId BigInt? @map("medicine_id")
+    dispenseQuantity Int @default(0) @map("dispense_quantity")
+    outsideQuantity Decimal @default(0) @map("outside_quantity") @db.Decimal(10,2)
+    unitPriceSnapshot Int @default(0) @map("unit_price_snapshot")
+    pharmacyOrder PharmacyOrder @relation(fields:[pharmacyOrderId],references:[id],onDelete:Restrict)
+    prescriptionItem PrescriptionItem @relation(fields:[prescriptionItemId],references:[id],onDelete:Restrict)
+    medicine Medicine? @relation(fields:[medicineId],references:[id],onDelete:Restrict)
+    @@index([pharmacyOrderId])
+    @@map("pharmacy_order_items")
+}
+
+// Tahap 9: tagihan final dibuat atomik saat pembayaran, nominal item selalu snapshot.
+model CashierInvoice {
+    id BigInt @id @default(autoincrement())
+    visitId BigInt @unique @map("visit_id")
+    invoiceNumber String? @unique @map("invoice_number") @db.VarChar(30)
+    status String @default("PAID") @db.VarChar(20)
+    subtotal Int
+    total Int
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+    visit Visit @relation(fields:[visitId],references:[id],onDelete:Restrict)
+    items CashierInvoiceItem[]
+    payment CashierPayment?
+    @@index([createdAt,status])
+    @@map("cashier_invoices")
+}
+
+model CashierInvoiceItem {
+    id BigInt @id @default(autoincrement())
+    invoiceId BigInt @map("invoice_id")
+    category String @db.VarChar(30)
+    description String @db.VarChar(250)
+    quantity Int
+    unit String @db.VarChar(50)
+    unitPrice Int @map("unit_price")
+    lineTotal Int @map("line_total")
+    position Int @default(0)
+    invoice CashierInvoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+    @@index([invoiceId,position])
+    @@map("cashier_invoice_items")
+}
+
+model CashierPayment {
+    id BigInt @id @default(autoincrement())
+    invoiceId BigInt @unique @map("invoice_id")
+    cashierId BigInt @map("cashier_id")
+    method String @db.VarChar(25)
+    amount Int
+    receivedAmount Int @map("received_amount")
+    changeAmount Int @default(0) @map("change_amount")
+    referenceNumber String? @map("reference_number") @db.VarChar(100)
+    payerConfirmed Boolean @default(false) @map("payer_confirmed")
+    paidAt DateTime @default(now()) @map("paid_at")
+    invoice CashierInvoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+    cashier User @relation(fields:[cashierId],references:[id],onDelete:Restrict)
+    @@index([paidAt])
+    @@map("cashier_payments")
+}

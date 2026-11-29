@@ -1,0 +1,23 @@
+import {Router} from 'express';
+import {authenticate} from '../../middlewares/auth.middleware.ts';
+import {requireRole,requirePermission} from '../../middlewares/permission.middleware.ts';
+import {getAuth} from '../auth/auth.types.ts';
+import {parseBody,parseId,wrap} from '../registration/registration.utils.ts';
+import * as s from './pharmacy.service.ts';
+import {validMedicineSchema,createMedicineSchema,statusSchema,stockAdjustmentSchema,verifySchema,readySchema} from './pharmacy.validation.ts';
+const router=Router();
+router.use(authenticate,requireRole('PHARMACIST'));
+const actor=(res:import('express').Response)=>BigInt(getAuth(res).user.id);
+function send(res:import('express').Response,data:unknown,status=200){res.setHeader('Cache-Control','no-store');res.status(status).json({success:true,data});}
+router.get('/summary',requirePermission('pharmacy.read'),wrap(async(_req,res)=>send(res,await s.summary())));
+router.get('/medicines',requirePermission('pharmacy.read'),wrap(async(req,res)=>send(res,await s.listMedicines(typeof req.query.q==='string'?req.query.q:'',req.query.active==='true'))));
+router.post('/medicines',requirePermission('pharmacy.manage'),wrap(async(req,res)=>send(res,await s.createMedicine(parseBody(createMedicineSchema,req.body),actor(res)),201)));
+router.put('/medicines/:id',requirePermission('pharmacy.manage'),wrap(async(req,res)=>send(res,await s.updateMedicine(parseId(req.params.id),parseBody(validMedicineSchema,req.body)))));
+router.patch('/medicines/:id/status',requirePermission('pharmacy.manage'),wrap(async(req,res)=>send(res,await s.setMedicineStatus(parseId(req.params.id),parseBody(statusSchema,req.body).isActive))));
+router.post('/medicines/:id/adjust-stock',requirePermission('pharmacy.manage'),wrap(async(req,res)=>{const p=parseBody(stockAdjustmentSchema,req.body);send(res,await s.adjustStock(parseId(req.params.id),p.quantity,p.notes,actor(res)));}));
+router.get('/orders',requirePermission('pharmacy.read'),wrap(async(_req,res)=>send(res,await s.listOrders())));
+router.get('/orders/:visitId',requirePermission('pharmacy.read'),wrap(async(req,res)=>send(res,await s.detailOrder(parseId(req.params.visitId)))));
+router.post('/orders/:visitId/verify',requirePermission('pharmacy.verify'),wrap(async(req,res)=>send(res,await s.verifyOrder(parseId(req.params.visitId),parseBody(verifySchema,req.body),actor(res)))));
+router.post('/orders/:visitId/ready',requirePermission('pharmacy.prepare'),wrap(async(req,res)=>send(res,await s.markReady(parseId(req.params.visitId),actor(res),parseBody(readySchema,req.body)))));
+router.post('/orders/:visitId/dispense',requirePermission('pharmacy.dispense'),wrap(async(req,res)=>send(res,await s.dispenseOrder(parseId(req.params.visitId),actor(res)))));
+export default router;

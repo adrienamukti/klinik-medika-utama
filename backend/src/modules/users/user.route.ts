@@ -1,0 +1,13 @@
+import { Router } from "express";
+import { authenticate } from "../../middlewares/auth.middleware.ts";
+import { requireRole,requirePermission } from "../../middlewares/permission.middleware.ts";
+import * as controller from "./user.controller.ts";
+const router=Router();
+router.use(authenticate,requireRole("SYSTEM_ADMIN"));
+router.get("/",requirePermission("users.read"),controller.list);
+router.get("/roles",requirePermission("roles.read"),controller.roles);
+router.post("/",requirePermission("users.create"),controller.create);
+router.put("/:id",requirePermission("users.update"),controller.update);
+router.patch("/:id/status",requirePermission("users.status"),controller.status);
+router.patch("/:id/reset-password",requirePermission("users.reset_password"),controller.resetPassword);
+export default router;

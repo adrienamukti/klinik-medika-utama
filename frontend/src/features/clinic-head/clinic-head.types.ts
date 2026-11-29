@@ -1,0 +1,9 @@
+export type NumberFormat = 'number' | 'money';
+export type Metric = { label: string; value: number; format: NumberFormat; detail?: string };
+export type ChartPoint = { label: string; value: number };
+export type ReportChart = { title: string; subtitle: string; type: 'line' | 'bar' | 'donut'; format: NumberFormat; points: ChartPoint[] };
+export type ReportColumn = { key: string; label: string; format?: NumberFormat | 'percent' };
+export type ReportTable = { title: string; columns: ReportColumn[]; rows: Record<string, string | number>[] };
+export type ReportKind = 'visits' | 'revenue' | 'doctors' | 'pharmacy' | 'payments';
+export type ClinicReport = { key: ReportKind; title: string; description: string; from: string; to: string; metrics: Metric[]; charts: ReportChart[]; table: ReportTable; notes: string[] };
+export type ClinicDashboard = { asOf: string; period: { from: string; to: string }; metrics: Metric[]; revenueChart: ReportChart; recentRevenue: number };

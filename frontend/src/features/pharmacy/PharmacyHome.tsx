@@ -1,0 +1,18 @@
+import {useEffect,useState} from 'react';
+import {Link} from 'react-router-dom';
+import {Pill,ClipboardCheck,Package,CheckCircle2,RefreshCw,ArrowRight,Clock3} from 'lucide-react';
+import type {AuthUser} from '../auth/auth.types';
+import type {PharmacySummary,PharmacyOrder} from './pharmacy.types';
+import {pharmacyApi,statusName} from './pharmacy.api';
+import {errorMessage} from '../system-admin/user.api';
+const dateText=()=>new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+export default function PharmacyHome({user}:{user:AuthUser}){
+ const [summary,setSummary]=useState<PharmacySummary|null>(null);const [orders,setOrders]=useState<PharmacyOrder[]>([]);const [error,setError]=useState('');const [loading,setLoading]=useState(true);
+ async function load(){try{const [s,o]=await Promise.all([pharmacyApi.summary(),pharmacyApi.orders()]);setSummary(s);setOrders(o);setError('');}catch(e){setError(errorMessage(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();const t=window.setInterval(()=>void load(),15000);return()=>window.clearInterval(t);},[]);
+ const cards=[['Menunggu verifikasi',summary?.pending,Clock3],['Dalam penyiapan',summary?.verified,ClipboardCheck],['Siap diserahkan',summary?.ready,CheckCircle2],['Obat terdaftar',summary?.medicines,Package]] as const;
+ return <div className="space-y-5"><header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="page-title">Selamat datang, {user.fullName}</h1><p className="mt-1 text-sm text-muted">{dateText()} · Farmasi Klinik Medika Utama</p></div><button className="icon-button" title="Muat ulang" onClick={()=>void load()}><RefreshCw size={19}/></button></header>
+ {error&&<div role="alert" className="notice-error">{error}</div>}
+ <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label,value,Icon])=><div key={label} className="clinic-card p-5"><div className="flex items-center gap-2 text-sm text-muted"><Icon size={18}/>{label}</div><p className="mt-2 text-3xl font-bold text-primary">{loading?'–':value??0}</p></div>)}</section>
+ <section className="grid gap-4 lg:grid-cols-[1.4fr_.6fr]"><div className="clinic-card p-5"><div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Resep terbaru</h2><Link className="text-sm font-medium text-primary" to="/pharmacy/prescriptions">Lihat semua <ArrowRight size={15} className="inline"/></Link></div><div className="mt-4 space-y-2">{orders.slice(0,6).map(o=><Link key={o.visitId} to={`/pharmacy/prescriptions/${o.visitId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 hover:bg-app"><div><p className="font-medium">{o.queueNumber} · {o.patient.fullName}</p><p className="text-xs text-muted">{o.prescriptions.length} obat · {o.doctor.fullName}</p></div><span className="rounded-lg bg-app px-2 py-1 text-xs text-primary">{statusName(o.status)}</span></Link>)}{!orders.length&&<p className="text-sm text-muted">Belum ada resep masuk.</p>}</div></div><div className="clinic-card space-y-3 p-5"><h2 className="text-lg font-semibold">Menu Farmasi</h2><Link to="/pharmacy/prescriptions" className="flex items-center gap-2 rounded-xl border border-line p-3 text-sm text-primary hover:bg-app"><Pill size={18}/> Verifikasi dan penyiapan resep</Link><Link to="/pharmacy/inventory" className="flex items-center gap-2 rounded-xl border border-line p-3 text-sm text-primary hover:bg-app"><Package size={18}/> Master obat dan stok</Link><p className="text-xs leading-5 text-muted">Obat dicadangkan setelah verifikasi. Stok berkurang hanya setelah pembayaran dan penyerahan dikonfirmasi.</p></div></section></div>;
+}

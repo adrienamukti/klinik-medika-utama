@@ -1,0 +1,14 @@
+import {Router} from 'express';
+import {authenticate} from '../../middlewares/auth.middleware.ts';
+import {requireRole,requirePermission} from '../../middlewares/permission.middleware.ts';
+import * as c from './visit.controller.ts';
+const router=Router();router.use(authenticate,requireRole('REGISTRATION_ADMIN'));
+router.get('/overview',requirePermission('visits.read'),c.overview);
+router.get('/doctor-options',requirePermission('visits.read'),c.schedules);
+router.get('/service-tariffs',requirePermission('visits.read'),c.serviceTariffs);
+router.get('/',requirePermission('visits.read'),c.list);
+router.get('/:id',requirePermission('visits.read'),c.detail);
+router.post('/',requirePermission('visits.create'),c.create);
+router.put('/:id',requirePermission('visits.create'),c.update);
+router.post('/:id/cancel',requirePermission('visits.create'),c.cancel);
+export default router;
